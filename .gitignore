@@ -1,0 +1,11 @@
+.pio/
+.build/
+.vscode/
+.git_token.txt
+*.o
+*.a
+*.s
+*.hex
+*.bin
+*.elf
+.DS_Store
