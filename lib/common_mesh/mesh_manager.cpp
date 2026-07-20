@@ -39,7 +39,7 @@ bool MeshManager::broadcast(const String& msg) {
     return true;
 }
 
-std::vector<uint32_t> MeshManager::getNodeList() {
+std::list<uint32_t> MeshManager::getNodeList() {
     return mesh.getNodeList();
 }
 

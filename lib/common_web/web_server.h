@@ -3,17 +3,23 @@
 #include <Arduino.h>
 #include <functional>
 
-class AsyncWebServer;
-class AsyncWebServerRequest;
+#if defined(ESP32)
+#include <WebServer.h>
+using PlatformWebServer = WebServer;
+#elif defined(ESP8266)
+#include <ESP8266WebServer.h>
+using PlatformWebServer = ESP8266WebServer;
+#endif
 
-using WebHandler = std::function<void(AsyncWebServerRequest* request)>;
+using WebHandler = std::function<void(PlatformWebServer& server)>;
 
-class WebServer {
+class AppWebServer {
 public:
-    WebServer();
+    AppWebServer();
 
     void init(uint16_t port = 80);
     void init(const char* apiKey, uint16_t port = 80);
+    void handle();
 
     void onGet(const char* uri, WebHandler handler);
     void onPost(const char* uri, WebHandler handler);
@@ -24,17 +30,17 @@ public:
     void onConfigGet(WebHandler handler);
     void onConfigPost(WebHandler handler);
 
-    bool authenticate(AsyncWebServerRequest* request);
+    bool authenticate(PlatformWebServer& server);
 
     void setApiKey(const String& key);
     const String& getApiKey() const { return _apiKey; }
 
-    AsyncWebServer& server() { return *_server; }
+    PlatformWebServer& server() { return *_server; }
+
+    void sendJson(PlatformWebServer& server, const String& json, int code = 200);
 
 private:
-    AsyncWebServer* _server;
+    PlatformWebServer* _server;
     String _apiKey;
     bool _authEnabled = false;
-
-    void sendJson(AsyncWebServerRequest* request, const String& json, int code = 200);
 };

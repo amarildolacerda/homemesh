@@ -1,85 +1,93 @@
 #include "web_server.h"
-#include <ESPAsyncWebServer.h>
 
-WebServer::WebServer() : _server(nullptr) {}
+AppWebServer::AppWebServer() : _server(nullptr) {}
 
-void WebServer::init(uint16_t port) {
+void AppWebServer::init(uint16_t port) {
     init("admin", port);
 }
 
-void WebServer::init(const char* apiKey, uint16_t port) {
+void AppWebServer::init(const char* apiKey, uint16_t port) {
     _apiKey = apiKey;
     _authEnabled = true;
 
-    _server = new AsyncWebServer(port);
+    _server = new PlatformWebServer(port);
 
-    _server->onNotFound([](AsyncWebServerRequest* request) {
-        request->send(404, "text/plain", "Not Found");
+    _server->onNotFound([this]() {
+        _server->send(404, "text/plain", "Not Found");
     });
 
     _server->begin();
 }
 
-void WebServer::onGet(const char* uri, WebHandler handler) {
-    _server->on(uri, HTTP_GET, handler);
+void AppWebServer::handle() {
+    if (_server) _server->handleClient();
 }
 
-void WebServer::onPost(const char* uri, WebHandler handler) {
-    _server->on(uri, HTTP_POST, [this, handler](AsyncWebServerRequest* request) {
-        if (_authEnabled && !authenticate(request)) {
-            request->send(401, "application/json", "{\"error\":\"unauthorized\"}");
+void AppWebServer::onGet(const char* uri, WebHandler handler) {
+    _server->on(uri, HTTP_GET, [this, handler]() {
+        if (_authEnabled && !authenticate(*_server)) {
+            _server->send(401, "application/json", "{\"error\":\"unauthorized\"}");
             return;
         }
-        handler(request);
+        handler(*_server);
     });
 }
 
-void WebServer::onDelete(const char* uri, WebHandler handler) {
-    _server->on(uri, HTTP_DELETE, [this, handler](AsyncWebServerRequest* request) {
-        if (_authEnabled && !authenticate(request)) {
-            request->send(401, "application/json", "{\"error\":\"unauthorized\"}");
+void AppWebServer::onPost(const char* uri, WebHandler handler) {
+    _server->on(uri, HTTP_POST, [this, handler]() {
+        if (_authEnabled && !authenticate(*_server)) {
+            _server->send(401, "application/json", "{\"error\":\"unauthorized\"}");
             return;
         }
-        handler(request);
+        handler(*_server);
     });
 }
 
-void WebServer::sendJson(AsyncWebServerRequest* request, const String& json, int code) {
-    AsyncWebServerResponse* response = request->beginResponse(code, "application/json", json);
-    response->addHeader("Access-Control-Allow-Origin", "*");
-    request->send(response);
+void AppWebServer::onDelete(const char* uri, WebHandler handler) {
+    _server->on(uri, HTTP_DELETE, [this, handler]() {
+        if (_authEnabled && !authenticate(*_server)) {
+            _server->send(401, "application/json", "{\"error\":\"unauthorized\"}");
+            return;
+        }
+        handler(*_server);
+    });
 }
 
-void WebServer::onStateGet(WebHandler handler) {
+void AppWebServer::onStateGet(WebHandler handler) {
     onGet("/api/state", handler);
 }
 
-void WebServer::onStatePost(WebHandler handler) {
+void AppWebServer::onStatePost(WebHandler handler) {
     onPost("/api/state", handler);
 }
 
-void WebServer::onConfigGet(WebHandler handler) {
+void AppWebServer::onConfigGet(WebHandler handler) {
     onGet("/api/config", handler);
 }
 
-void WebServer::onConfigPost(WebHandler handler) {
+void AppWebServer::onConfigPost(WebHandler handler) {
     onPost("/api/config", handler);
 }
 
-bool WebServer::authenticate(AsyncWebServerRequest* request) {
+bool AppWebServer::authenticate(PlatformWebServer& srv) {
     if (!_authEnabled) return true;
-    if (request->hasHeader("X-API-Key")) {
-        return request->header("X-API-Key") == _apiKey;
+
+    for (int i = 0; i < srv.headers(); i++) {
+        if (srv.headerName(i) == "X-API-Key") {
+            return srv.header(i) == _apiKey;
+        }
     }
-    if (request->hasParam("api_key")) {
-        return request->getParam("api_key")->value() == _apiKey;
+    if (srv.hasArg("api_key")) {
+        return srv.arg("api_key") == _apiKey;
     }
     return false;
 }
 
-void WebServer::setApiKey(const String& key) {
+void AppWebServer::setApiKey(const String& key) {
     _apiKey = key;
     _authEnabled = true;
 }
 
-
+void AppWebServer::sendJson(PlatformWebServer& srv, const String& json, int code) {
+    srv.send(code, "application/json", json);
+}

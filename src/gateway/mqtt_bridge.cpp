@@ -1,4 +1,5 @@
 #include "mqtt_bridge.h"
+#include <ArduinoJson.h>
 
 #if defined(ESP32)
 #include <WiFi.h>
@@ -68,7 +69,7 @@ void MqttBridge::publishAvailability(const String& deviceId, bool online) {
 void MqttBridge::publishDiscovery(const String& deviceId, const String& name, const String& type) {
     String topic = "homeassistant/" + type + "/" + deviceId + "/config";
 
-    StaticJsonDocument<256> doc;
+    JsonDocument doc;
     doc["name"] = name;
     doc["unique_id"] = deviceId;
     doc["state_topic"] = "homemesh/" + deviceId + "/state";
@@ -93,12 +94,8 @@ void MqttBridge::onCommand(MqttCommandCallback cb) {
     _cmdCb = cb;
 }
 
-bool MqttBridge::isConnected() const {
+bool MqttBridge::isConnected() {
     return _client.connected();
-}
-
-void MqttBridge::setWill(const String& topic, const String& message) {
-    _client.setWill(topic.c_str(), message.c_str(), true);
 }
 
 void MqttBridge::callback(char* topic, byte* payload, unsigned int length) {

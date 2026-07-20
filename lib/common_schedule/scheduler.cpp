@@ -1,10 +1,11 @@
 #include "scheduler.h"
+#include <Arduino.h>
 
-void Scheduler::init() {
+void TaskScheduler::init() {
     _lastCheck = millis();
 }
 
-void Scheduler::update() {
+void TaskScheduler::update() {
     unsigned long now = millis();
     if (now - _lastCheck < 1000) return;
     _lastCheck = now;
@@ -40,7 +41,7 @@ void Scheduler::update() {
     }
 }
 
-uint8_t Scheduler::addAgenda(uint8_t hour, uint8_t minute, bool initialState) {
+uint8_t TaskScheduler::addAgenda(uint8_t hour, uint8_t minute, bool initialState) {
     ScheduleTask task;
     task.id = _nextId++;
     task.type = ScheduleType::Agenda;
@@ -52,7 +53,7 @@ uint8_t Scheduler::addAgenda(uint8_t hour, uint8_t minute, bool initialState) {
     return task.id;
 }
 
-uint8_t Scheduler::addCyclic(uint16_t intervalMin, bool initialState) {
+uint8_t TaskScheduler::addCyclic(uint16_t intervalMin, bool initialState) {
     ScheduleTask task;
     task.id = _nextId++;
     task.type = ScheduleType::Cyclic;
@@ -64,7 +65,7 @@ uint8_t Scheduler::addCyclic(uint16_t intervalMin, bool initialState) {
     return task.id;
 }
 
-uint8_t Scheduler::addTimer(uint16_t durationMin, bool initialState) {
+uint8_t TaskScheduler::addTimer(uint16_t durationMin, bool initialState) {
     ScheduleTask task;
     task.id = _nextId++;
     task.type = ScheduleType::Timer;
@@ -75,7 +76,7 @@ uint8_t Scheduler::addTimer(uint16_t durationMin, bool initialState) {
     return task.id;
 }
 
-bool Scheduler::remove(uint8_t id) {
+bool TaskScheduler::remove(uint8_t id) {
     for (auto it = _tasks.begin(); it != _tasks.end(); ++it) {
         if (it->id == id) {
             _tasks.erase(it);
@@ -85,7 +86,7 @@ bool Scheduler::remove(uint8_t id) {
     return false;
 }
 
-bool Scheduler::setState(uint8_t id, bool state) {
+bool TaskScheduler::setState(uint8_t id, bool state) {
     for (auto& task : _tasks) {
         if (task.id == id) {
             task.state = state;
@@ -99,18 +100,19 @@ bool Scheduler::setState(uint8_t id, bool state) {
     return false;
 }
 
-bool Scheduler::getState(uint8_t id) {
+bool TaskScheduler::getState(uint8_t id) {
     for (auto& task : _tasks) {
         if (task.id == id) return task.state;
     }
     return false;
 }
 
-void Scheduler::clear() {
+void TaskScheduler::clear() {
     _tasks.clear();
+    _nextId = 1;
 }
 
-void Scheduler::load(JsonDocument& doc) {
+void TaskScheduler::load(JsonDocument& doc) {
     _tasks.clear();
     JsonArray arr = doc["scheduler"].as<JsonArray>();
     for (JsonObject obj : arr) {
@@ -129,10 +131,10 @@ void Scheduler::load(JsonDocument& doc) {
     }
 }
 
-void Scheduler::save(JsonDocument& doc) {
-    JsonArray arr = doc.createNestedArray("scheduler");
+void TaskScheduler::save(JsonDocument& doc) {
+    JsonArray arr = doc["scheduler"].to<JsonArray>();
     for (auto& task : _tasks) {
-        JsonObject obj = arr.createNestedObject();
+        JsonObject obj = arr.add<JsonObject>();
         obj["id"] = task.id;
         obj["type"] = static_cast<int>(task.type);
         obj["active"] = task.active;
@@ -144,10 +146,10 @@ void Scheduler::save(JsonDocument& doc) {
     }
 }
 
-void Scheduler::onTrigger(ScheduleCallback cb) {
+void TaskScheduler::onTrigger(ScheduleCallback cb) {
     _triggerCb = cb;
 }
 
-void Scheduler::execute(ScheduleTask& task) {
+void TaskScheduler::execute(ScheduleTask& task) {
     if (_triggerCb) _triggerCb(task);
 }

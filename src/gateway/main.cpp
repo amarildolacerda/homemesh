@@ -5,7 +5,6 @@
 #include <DNSServer.h>
 #include <WiFiManager.h>
 #include <ArduinoJson.h>
-#include <ESPAsyncWebServer.h>
 
 #include <config_manager.h>
 #include <mesh_manager.h>
@@ -16,7 +15,7 @@
 
 ConfigManager config;
 MeshManager mesh;
-WebServer web;
+AppWebServer web;
 Console console;
 MqttBridge mqtt;
 
@@ -61,7 +60,7 @@ void onMqttCommand(const String& deviceId, const String& command, const String& 
 }
 
 // --- Web API ---
-void handleStateGet(AsyncWebServerRequest* request) {
+void handleStateGet(PlatformWebServer& srv) {
     JsonDocument doc;
     doc["device"] = config.getDeviceName();
     doc["id"] = mesh.getNodeId();
@@ -75,10 +74,10 @@ void handleStateGet(AsyncWebServerRequest* request) {
 
     String out;
     serializeJson(doc, out);
-    request->send(200, "application/json", out);
+    web.sendJson(srv, out);
 }
 
-void handleNodesGet(AsyncWebServerRequest* request) {
+void handleNodesGet(PlatformWebServer& srv) {
     JsonDocument doc;
     auto nodes = mesh.getNodeList();
     doc["count"] = nodes.size();
@@ -88,10 +87,10 @@ void handleNodesGet(AsyncWebServerRequest* request) {
     }
     String out;
     serializeJson(doc, out);
-    request->send(200, "application/json", out);
+    web.sendJson(srv, out);
 }
 
-void handleInfoGet(AsyncWebServerRequest* request) {
+void handleInfoGet(PlatformWebServer& srv) {
     JsonDocument doc;
     doc["device"] = config.getDeviceName();
     doc["id"] = mesh.getNodeId();
@@ -103,11 +102,11 @@ void handleInfoGet(AsyncWebServerRequest* request) {
     doc["mqtt"] = mqtt.isConnected() ? "connected" : "disconnected";
     String out;
     serializeJson(doc, out);
-    request->send(200, "application/json", out);
+    web.sendJson(srv, out);
 }
 
-void handleRestartPost(AsyncWebServerRequest* request) {
-    request->send(200, "application/json", "{\"ok\":true}");
+void handleRestartPost(PlatformWebServer& srv) {
+    srv.send(200, "application/json", "{\"ok\":true}");
     ESP.restart();
 }
 
@@ -160,7 +159,6 @@ void setup() {
     config.begin();
 
     WiFiManager wm;
-    wm.setConfigPortalBlocking(false);
     wm.autoConnect(config.getDeviceName());
 
     mesh.init("HomeMesh", "homemesh123");
@@ -196,4 +194,5 @@ void loop() {
     mesh.update();
     mqtt.loop();
     console.update();
+    web.handle();
 }

@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <functional>
-#include <vector>
+#include <list>
 #include <set>
 
 using MeshReceiveCallback = std::function<void(uint32_t from, String& msg)>;
@@ -15,7 +15,7 @@ public:
 
     bool send(uint32_t dest, const String& msg);
     bool broadcast(const String& msg);
-    std::vector<uint32_t> getNodeList();
+    std::list<uint32_t> getNodeList();
 
     uint32_t getNodeId();
 

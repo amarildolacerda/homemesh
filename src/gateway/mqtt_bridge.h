@@ -5,6 +5,12 @@
 #include <functional>
 #include <map>
 
+#if defined(ESP32)
+#include <WiFi.h>
+#elif defined(ESP8266)
+#include <ESP8266WiFi.h>
+#endif
+
 using MqttCommandCallback = std::function<void(const String& deviceId, const String& command, const String& value)>;
 
 class MqttBridge {
@@ -17,12 +23,10 @@ public:
 
     void onCommand(MqttCommandCallback cb);
 
-    bool isConnected() const;
-    void setWill(const String& topic, const String& message);
+    bool isConnected();
 
     PubSubClient& client() { return _client; }
 
-private:
     void callback(char* topic, byte* payload, unsigned int length);
 
     WiFiClient _wifiClient;

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <functional>
+#include <vector>
 
 #if defined(ESP32)
 #include <WiFi.h>

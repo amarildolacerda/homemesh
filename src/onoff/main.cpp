@@ -3,7 +3,6 @@
 #include <DNSServer.h>
 #include <WiFiManager.h>
 #include <ArduinoJson.h>
-#include <ESPAsyncWebServer.h>
 
 #include <config_manager.h>
 #include <mesh_manager.h>
@@ -15,9 +14,9 @@
 
 ConfigManager config;
 MeshManager mesh;
-WebServer web;
+AppWebServer web;
 Console console;
-Scheduler scheduler;
+TaskScheduler scheduler;
 Relay relay;
 
 WiFiManager wm;
@@ -64,7 +63,7 @@ void onRelayChange(bool state) {
 }
 
 // --- Web API handlers ---
-void handleStateGet(AsyncWebServerRequest* request) {
+void handleStateGet(PlatformWebServer& srv) {
     JsonDocument doc;
     doc["on"] = relay.get();
     doc["pin"] = relay.getPin();
@@ -77,20 +76,20 @@ void handleStateGet(AsyncWebServerRequest* request) {
     }
     String out;
     serializeJson(doc, out);
-    request->send(200, "application/json", out);
+    web.sendJson(srv, out);
 }
 
-void handleStatePost(AsyncWebServerRequest* request) {
-    if (!request->hasParam("on", true)) {
-        request->send(400, "application/json", "{\"error\":\"missing 'on' param\"}");
+void handleStatePost(PlatformWebServer& srv) {
+    if (!srv.hasArg("on")) {
+        srv.send(400, "application/json", "{\"error\":\"missing 'on' param\"}");
         return;
     }
-    String val = request->getParam("on", true)->value();
+    String val = srv.arg("on");
     relay.set(val == "true" || val == "1" || val == "on");
-    request->send(200, "application/json", "{\"ok\":true}");
+    srv.send(200, "application/json", "{\"ok\":true}");
 }
 
-void handleInfoGet(AsyncWebServerRequest* request) {
+void handleInfoGet(PlatformWebServer& srv) {
     JsonDocument doc;
     doc["device"] = config.getDeviceName();
     doc["id"] = mesh.getNodeId();
@@ -103,11 +102,11 @@ void handleInfoGet(AsyncWebServerRequest* request) {
     doc["relay_state"] = relay.get();
     String out;
     serializeJson(doc, out);
-    request->send(200, "application/json", out);
+    web.sendJson(srv, out);
 }
 
-void handleRestartPost(AsyncWebServerRequest* request) {
-    request->send(200, "application/json", "{\"ok\":true}");
+void handleRestartPost(PlatformWebServer& srv) {
+    srv.send(200, "application/json", "{\"ok\":true}");
     ESP.restart();
 }
 
@@ -159,7 +158,7 @@ void setup() {
 
     config.begin();
 
-    wm.setConfigPortalBlocking(false);
+    wm.setConfigPortalBlocking(true);
     wm.autoConnect(config.getDeviceName());
 
     mesh.init("HomeMesh", "homemesh123");
@@ -193,4 +192,5 @@ void loop() {
     mesh.update();
     scheduler.update();
     console.update();
+    web.handle();
 }

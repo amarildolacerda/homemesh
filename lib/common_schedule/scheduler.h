@@ -1,7 +1,8 @@
 #pragma once
 
-#include <Arduino.h>
 #include <ArduinoJson.h>
+#include <stdint.h>
+#include <stddef.h>
 #include <vector>
 #include <functional>
 
@@ -33,7 +34,7 @@ struct ScheduleTask {
 
 using ScheduleCallback = std::function<void(const ScheduleTask& task)>;
 
-class Scheduler {
+class TaskScheduler {
 public:
     void init();
     void update();
